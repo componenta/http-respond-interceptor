@@ -375,3 +375,53 @@ it('materializes PHP 8.5 closure and first-class callable attribute arguments', 
         ->and($firstClassResponse->getHeaderLine('X-Factory'))->toBe('first-class')
         ->and($firstClassResponse->getHeaderLine('X-Factory-Result'))->toBe('array');
 });
+
+it('resolves the invocation request in a response factory without leaking it between requests', function (): void {
+    $psr = new Psr17Factory();
+    $interceptor = new RespondInterceptor(
+        new Responder($psr, $psr),
+        respondInvoker(),
+        status: 201,
+        contentType: 'application/json',
+        headers: ['Cache-Control' => 'no-store'],
+        factory: static function (
+            Closure $respond,
+            mixed $result,
+            #[\Componenta\DI\Attribute\CurrentRequest] \Psr\Http\Message\ServerRequestInterface $request,
+        ): ResponseInterface {
+            return $respond()->withHeader('X-Factory-Request', $request->getHeaderLine('X-Request-ID'));
+        },
+    );
+
+    foreach (['request-one', 'request-two'] as $id) {
+        $request = new \Nyholm\Psr7\ServerRequest('GET', 'https://example.test/', ['X-Request-ID' => $id]);
+        $context = new CallableContext(static fn() => null, [], [
+            \Psr\Http\Message\ServerRequestInterface::class => $request,
+        ]);
+        $response = $interceptor->intercept($context, new RespondFixedResultHandler(['ok' => true]));
+        expect($response->getStatusCode())->toBe(201)
+            ->and($response->getHeaderLine('X-Factory-Request'))->toBe($id)
+            ->and($response->getHeaderLine('Cache-Control'))->toBe('no-store')
+            ->and(json_decode((string) $response->getBody(), true))->toBe(['ok' => true]);
+    }
+});
+
+it('does not silently reuse a request when invocation context is missing', function (): void {
+    $psr = new Psr17Factory();
+    $interceptor = new RespondInterceptor(
+        new Responder($psr, $psr),
+        respondInvoker(),
+        factory: static function (
+            Closure $respond,
+            mixed $result,
+            #[\Componenta\DI\Attribute\CurrentRequest] \Psr\Http\Message\ServerRequestInterface $request,
+        ): ResponseInterface {
+            return $respond();
+        },
+    );
+
+    expect(fn() => $interceptor->intercept(
+        new CallableContext(static fn() => null),
+        new RespondFixedResultHandler(['ok' => true]),
+    ))->toThrow(\Componenta\DI\Exception\ResolutionException::class);
+});

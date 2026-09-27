@@ -14,6 +14,7 @@ use Componenta\Interceptor\Scope;
 use Componenta\Scope\ScopedInterface;
 use Componenta\Scope\Scopes;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use UnexpectedValueException;
 
 final readonly class RespondInterceptor implements InterceptorInterface, ScopedInterface
@@ -67,7 +68,13 @@ final readonly class RespondInterceptor implements InterceptorInterface, ScopedI
             return $respond();
         }
 
-        $response = $this->invoker->call($this->factory, [$respond, $result]);
+        $parameters = [$respond, $result];
+        $request = $context->getAttribute(ServerRequestInterface::class);
+        if ($request instanceof ServerRequestInterface) {
+            $parameters[ServerRequestInterface::class] = $request;
+        }
+
+        $response = $this->invoker->call($this->factory, $parameters);
         
         if (!$response instanceof ResponseInterface) {
             throw new UnexpectedValueException(sprintf(
