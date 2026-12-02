@@ -13,6 +13,7 @@ use Componenta\Interceptor\InterceptorInterface;
 use Componenta\Interceptor\Scope;
 use Componenta\Scope\ScopedInterface;
 use Componenta\Scope\Scopes;
+use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use UnexpectedValueException;
@@ -42,6 +43,10 @@ final readonly class RespondInterceptor implements InterceptorInterface, ScopedI
     ): ResponseInterface {
         $result = $handler->handle($context);
 
+        if ($this->factory === null) {
+            return self::buildResponse($this->responder, $this->status, $result, $this->contentType, $this->headers);
+        }
+
         $responder = $this->responder;
 
         $status = $this->status;
@@ -50,23 +55,14 @@ final readonly class RespondInterceptor implements InterceptorInterface, ScopedI
 
         $respond = static function (mixed ...$arguments) use ($result, $responder, $status, $headers, $contentType): ResponseInterface {
             if (count($arguments) > 1) {
-                throw new \InvalidArgumentException(
+                throw new InvalidArgumentException(
                     'Configured respond closure accepts zero or one result argument.',
                 );
             }
 
-            $response = $responder->respond($status, $arguments === [] ? $result : $arguments[0], $contentType);
-
-            foreach ($headers as $name => $value) {
-                $response = $response->withHeader($name, $value);
-            }
-
-            return $response;
+            $content = $arguments === [] ? $result : array_first($arguments);
+            return self::buildResponse($responder, $status, $content, $contentType, $headers);
         };
-
-        if ($this->factory === null) {
-            return $respond();
-        }
 
         $parameters = [$respond, $result];
         $request = $context->getAttribute(ServerRequestInterface::class);
@@ -75,13 +71,29 @@ final readonly class RespondInterceptor implements InterceptorInterface, ScopedI
         }
 
         $response = $this->invoker->call($this->factory, $parameters);
-        
+
         if (!$response instanceof ResponseInterface) {
             throw new UnexpectedValueException(sprintf(
                 'Response factory must return %s, %s returned.',
                 ResponseInterface::class,
                 get_debug_type($response),
             ));
+        }
+
+        return $response;
+    }
+
+    /** @param array<string, string|string[]> $headers */
+    private static function buildResponse(
+        Responder $responder,
+        int $status,
+        mixed $content,
+        ?string $contentType,
+        array $headers,
+    ): ResponseInterface {
+        $response = $responder->respond($status, $content, $contentType);
+        foreach ($headers as $name => $value) {
+            $response = $response->withHeader($name, $value);
         }
 
         return $response;

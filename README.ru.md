@@ -10,6 +10,8 @@ HTTP-перехватчик для `componenta/interceptor`, который пр
 
 PHP 8.5 требуется потому, что `#[Respond]` принимает closures и first-class callables непосредственно в аргументах атрибута.
 
+Interceptor 3 работает с DI 5 и Responder 1. Interceptor 4 использует DI 6 с PHP 8.5.13 или новее и поддерживает Responder 2 и 3.
+
 ## Граница пакета
 
 Пакет содержит:
@@ -47,7 +49,7 @@ final class HealthController
 
 Последний аргумент `#[Respond]` — необязательный factory ответа. Первым аргументом он принимает настроенную `Closure $respond`, вторым — `mixed` результат, возвращённый вложенной цепочкой обработчика/interceptor-ов. Все параметры после этих двух разрешаются через обычный механизм вызова Componenta DI. Factory обязан вернуть `ResponseInterface`.
 
-Closure `$respond` уже связана со status, content type и headers атрибута. Вызов `$respond()` использует исходный downstream result. Вызов `$respond($replacement)` передаёт в `Responder::respond()` заменяющее значение; явный `null` отличается от отсутствующего аргумента. Настроенные headers применяются внутри `$respond`, поэтому после её возврата factory всё ещё может их переопределить.
+Closure `$respond` связана со статусом, типом содержимого и заголовками атрибута. Вызов `$respond()` использует исходный результат цепочки. Вызовы `$respond($replacement)` и `$respond(result: $replacement)` передают заданное значение в `Responder::respond()`. Явный `null` даёт пустое тело ответа. Closure применяет заголовки перед возвратом ответа, поэтому factory может их переопределить.
 
 PHP 8.5 позволяет передать static closure непосредственно в атрибут:
 
@@ -197,7 +199,7 @@ public function show(): User {}
 
 ## Область выполнения
 
-`RespondInterceptor` и `#[Respond]` ограничены областью `Scope::HTTP`. Они выполняются только когда интеграция маршрутизатора выставляет HTTP-область в `CallableContextInterface`.
+`RespondInterceptor` и `#[Respond]` объявляют область `Scope::HTTP`. Router App выставляет её в `CallableContextInterface` при вызове обработчика маршрута. Перехватчик атрибутов применяет фильтр, когда контекст объявляет область выполнения.
 
 ## Лицензия
 

@@ -6,7 +6,6 @@ namespace Componenta\Interceptor\Http\Attribute;
 
 use Attribute;
 use Closure;
-use Psr\Http\Message\ResponseInterface;
 
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION)]
 final class Created extends Respond

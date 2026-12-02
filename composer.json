@@ -5,15 +5,17 @@
     "license": "MIT",
     "require": {
         "php": "^8.5",
-        "componenta/di": "^5.0.0",
-        "componenta/http-responder": "^1.0.3",
-        "componenta/interceptor": "^3.0.0",
+        "componenta/di": "^5.0 || ^6.0",
+        "componenta/http-responder": "^1.0.3 || ^2.0 || ^3.0",
+        "componenta/interceptor": "^3.0 || ^4.0",
         "componenta/scope": "^1.0",
         "psr/http-message": "^2.0"
     },
     "require-dev": {
-        "nyholm/psr7": "^1.8",
-        "pestphp/pest": "^4.0"
+        "nyholm/psr7": "^1.8.3",
+        "pestphp/pest": "^4.0",
+        "psr/http-factory": "^1.1",
+        "symfony/polyfill-php83": "^1.30"
     },
     "autoload": {
         "psr-4": {

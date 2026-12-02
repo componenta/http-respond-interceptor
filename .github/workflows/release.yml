@@ -16,6 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         php: ['8.5']
+        dependencies: [lowest, highest]
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
@@ -24,7 +25,11 @@ jobs:
           coverage: none
           tools: composer:v2
       - run: composer validate --strict
-      - run: composer install --no-interaction --prefer-dist
+      - if: matrix.dependencies == 'highest'
+        run: composer update --no-interaction --prefer-dist --no-progress
+      - if: matrix.dependencies == 'lowest'
+        run: composer update --no-interaction --prefer-dist --prefer-lowest --prefer-stable --no-progress
+      - run: composer audit
       - run: composer test
 
   publish:
@@ -48,12 +53,19 @@ jobs:
             echo "Invalid release tag: $tag" >&2
             exit 1
           fi
-          git tag --force "$tag" "$GITHUB_SHA"
-          git push origin "refs/tags/$tag" --force
-          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .id 2>/dev/null || true)"
-          if [[ -n "$release_id" ]]; then
-            echo "Release $tag already exists; updating it to $GITHUB_SHA."
-            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -f target_commitish="$GITHUB_SHA" -f name="$tag" >/dev/null
+          refs="$(git ls-remote --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")"
+          if [[ -z "$refs" ]]; then
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          else
+            target="$(awk '$2 ~ /\^\{\}$/ { peeled = $1 } $2 !~ /\^\{\}$/ { object = $1 } END { print peeled == "" ? object : peeled }' <<<"$refs")"
+            if [[ "$target" != "$GITHUB_SHA" ]]; then
+              echo "Tag $tag already points to $target." >&2
+              exit 1
+            fi
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists."
             exit 0
           fi
           gh release create "$tag" --verify-tag --title "$tag" --generate-notes

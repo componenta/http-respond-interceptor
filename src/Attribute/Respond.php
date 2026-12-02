@@ -11,7 +11,6 @@ use Componenta\Interceptor\Http\RespondInterceptor;
 use Componenta\Interceptor\Scope;
 use Componenta\Scope\ScopedInterface;
 use Componenta\Scope\Scopes;
-use Psr\Http\Message\ResponseInterface;
 
 #[Attribute(Attribute::TARGET_METHOD | Attribute::TARGET_FUNCTION)]
 class Respond extends Intercept implements ScopedInterface

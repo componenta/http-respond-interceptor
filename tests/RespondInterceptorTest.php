@@ -235,6 +235,73 @@ it('distinguishes an omitted response result from an explicit null override', fu
         ->and((string) $nullResponse->getBody())->toBe('');
 });
 
+it('preserves a named replacement passed to the configured responder', function (): void {
+    $factory = new Psr17Factory();
+    $interceptor = new RespondInterceptor(
+        new Responder($factory, $factory),
+        respondInvoker(),
+        contentType: 'application/json',
+        factory: static fn (Closure $respond, array $result): ResponseInterface =>
+            $respond(result: ['replacement' => $result['original']]),
+    );
+
+    $response = $interceptor->intercept(
+        new CallableContext(static fn () => null),
+        new RespondFixedResultHandler(['original' => true]),
+    );
+
+    expect((string) $response->getBody())->toBe('{"replacement":true}');
+});
+
+it('rejects multiple replacements passed to the configured responder', function (): void {
+    $factory = new Psr17Factory();
+    $interceptor = new RespondInterceptor(
+        new Responder($factory, $factory),
+        respondInvoker(),
+        factory: static fn (Closure $respond): ResponseInterface => $respond(['one'], ['two']),
+    );
+
+    expect(
+        fn () => $interceptor->intercept(new CallableContext(static fn () => null), new RespondFixedResultHandler(null)),
+    )->toThrow(InvalidArgumentException::class, 'Configured respond closure accepts zero or one result argument.');
+});
+
+it('passes an unchanged response through after one handler call', function (): void {
+    $factory = new Psr17Factory();
+    $response = $factory->createResponse(202)->withBody($factory->createStream('accepted'));
+    $response->getBody()->seek(2);
+    $handler = new class ($response) implements ContextHandlerInterface {
+        public int $calls = 0;
+
+        public function __construct(private ResponseInterface $response) {}
+
+        public function handle(CallableContextInterface $context): ResponseInterface
+        {
+            $this->calls++;
+            return $this->response;
+        }
+    };
+    $interceptor = new RespondInterceptor(new Responder($factory, $factory), respondInvoker(), status: 201);
+
+    $result = $interceptor->intercept(new CallableContext(static fn () => null), $handler);
+
+    expect($result)->toBe($response)
+        ->and($result->getBody()->tell())->toBe(2)
+        ->and($handler->calls)->toBe(1);
+});
+
+it('loads the runtime classes from this package', function (): void {
+    $source = dirname(__DIR__) . '/src/';
+
+    foreach ([
+        RespondInterceptor::class => 'RespondInterceptor.php',
+        Respond::class => 'Attribute/Respond.php',
+        Created::class => 'Attribute/Created.php',
+    ] as $class => $file) {
+        expect((new ReflectionClass($class))->getFileName())->toBe(realpath($source . $file));
+    }
+});
+
 it('injects additional response factory parameters through Componenta DI', function () {
     $factory = new Psr17Factory();
     $responder = new Responder($factory, $factory);

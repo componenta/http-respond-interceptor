@@ -10,6 +10,8 @@ HTTP interceptor for `componenta/interceptor` that turns a route handler result 
 
 PHP 8.5 is required because `#[Respond]` accepts closures and first-class callables directly in attribute arguments.
 
+The Interceptor 3 stack uses DI 5 and Responder 1. The Interceptor 4 stack uses DI 6, which requires PHP 8.5.13 or later, and supports Responder 2 and 3.
+
 ## Boundary
 
 This package contains:
@@ -47,7 +49,7 @@ final class HealthController
 
 The last argument of `#[Respond]` is an optional response factory. It receives a configured `Closure $respond` as its first argument and the result returned by the downstream handler/interceptor chain as its second `mixed` argument. Any parameters after those two are resolved through Componenta DI's normal callable-invocation pipeline. The factory must return a `ResponseInterface`.
 
-The `$respond` closure is already bound to the attribute's status, content type and headers. Calling `$respond()` uses the original downstream result. Calling `$respond($replacement)` passes the replacement to `Responder::respond()` instead; an explicit `null` is distinct from omitting the argument. Configured headers are applied by `$respond` before it returns, so the factory may still replace them afterwards.
+The `$respond` closure is bound to the attribute's status, content type and headers. Calling `$respond()` uses the original downstream result. Both `$respond($replacement)` and `$respond(result: $replacement)` use the supplied value. Passing `null` explicitly uses a null response body. The closure applies configured headers before returning, so the factory can replace them afterwards.
 
 PHP 8.5 allows a static closure directly in an attribute:
 
@@ -197,7 +199,7 @@ The factory then receives the original `User`, may inject `SerializerInterface`,
 
 ## Scope
 
-`RespondInterceptor` and `#[Respond]` are restricted to `Scope::HTTP`. They run only when the router integration sets the HTTP scope on `CallableContextInterface`.
+`RespondInterceptor` and `#[Respond]` declare `Scope::HTTP`. Router App sets that scope on `CallableContextInterface` when invoking a route handler. Attribute interception applies scope filtering when the context declares a scope.
 
 ## License
 
