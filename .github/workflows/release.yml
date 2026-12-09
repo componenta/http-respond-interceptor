@@ -4,14 +4,13 @@ on:
   push:
     branches:
       - main
-      - release/stable-interceptor-stack-2026-12-08
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    if: github.ref == 'refs/heads/release/stable-interceptor-stack-2026-12-08' || startsWith(github.event.head_commit.message, 'Release v')
+    if: startsWith(github.event.head_commit.message, 'Release v')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
