@@ -6,11 +6,8 @@ HTTP interceptor for `componenta/interceptor` that turns a route handler result 
 
 ## Requirements
 
-- PHP 8.5+
-
-PHP 8.5 is required because `#[Respond]` accepts closures and first-class callables directly in attribute arguments.
-
-The Interceptor 3 stack uses DI 5 and Responder 1. The Interceptor 4 stack uses DI 6, which requires PHP 8.5.13 or later, and supports Responder 2 and 3.
+The current stack uses PHP 8.5.13+, Interceptor 4, DI 6 and Responder 3.
+For a callback in an attribute, use a capture-free static function or a first-class callable.
 
 ## Boundary
 
@@ -166,24 +163,19 @@ new RespondInterceptor(
 );
 ```
 
-## Migration From 1.x
-
-Version 2.0 requires PHP 8.5+, but the existing argument order is preserved. The factory is appended after `headers`, so existing positional calls remain valid:
+Pass `factory` by name to keep the default status and headers of `#[Created]`.
 
 ```php
-#[Respond(201, 'application/json')]
-#[Respond(200, 'application/json', ['Cache-Control' => 'no-store'])]
+use Componenta\Interceptor\Http\Attribute\Created;
+use Psr\Http\Message\ResponseInterface;
 
-#[Created('application/problem+json')]
-```
-
-The factory can be supplied by name without filling unused optional arguments:
-
-```php
-#[Respond(200, factory: self::decorate(...))]
-#[Created(factory: static fn (Closure $respond, mixed $result): ResponseInterface =>
-    $respond()->withHeader('Location', '/users/42')
-)]
+#[Created(factory: static function (Closure $respond, array $result): ResponseInterface {
+    return $respond()->withHeader('Location', '/users/' . $result['id']);
+})]
+function createUser(): array
+{
+    return ['id' => 42];
+}
 ```
 
 ## Ordering With Serialization

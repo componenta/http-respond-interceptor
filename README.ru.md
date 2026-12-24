@@ -6,11 +6,8 @@ HTTP-перехватчик для `componenta/interceptor`, который пр
 
 ## Требования
 
-- PHP 8.5+
-
-PHP 8.5 требуется потому, что `#[Respond]` принимает closures и first-class callables непосредственно в аргументах атрибута.
-
-Interceptor 3 работает с DI 5 и Responder 1. Interceptor 4 использует DI 6 с PHP 8.5.13 или новее и поддерживает Responder 2 и 3.
+Текущий комплект использует PHP 8.5.13+, Interceptor 4, DI 6 и Responder 3.
+В аргументе атрибута используйте статическую функцию без захвата переменных или ссылку на функцию либо метод.
 
 ## Граница пакета
 
@@ -166,24 +163,19 @@ new RespondInterceptor(
 );
 ```
 
-## Миграция с 1.x
-
-Версия 2.0 требует PHP 8.5+, но существующий порядок аргументов сохранён. Factory добавлен после `headers`, поэтому старые позиционные вызовы остаются корректными:
+Передайте `factory` по имени, чтобы сохранить статус и заголовки `#[Created]` по умолчанию.
 
 ```php
-#[Respond(201, 'application/json')]
-#[Respond(200, 'application/json', ['Cache-Control' => 'no-store'])]
+use Componenta\Interceptor\Http\Attribute\Created;
+use Psr\Http\Message\ResponseInterface;
 
-#[Created('application/problem+json')]
-```
-
-Factory можно передать именованным аргументом без заполнения неиспользуемых необязательных параметров:
-
-```php
-#[Respond(200, factory: self::decorate(...))]
-#[Created(factory: static fn (Closure $respond, mixed $result): ResponseInterface =>
-    $respond()->withHeader('Location', '/users/42')
-)]
+#[Created(factory: static function (Closure $respond, array $result): ResponseInterface {
+    return $respond()->withHeader('Location', '/users/' . $result['id']);
+})]
+function createUser(): array
+{
+    return ['id' => 42];
+}
 ```
 
 ## Порядок с сериализацией
